@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>I Love You — Typography Portrait</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #050505;
+      color: #fff;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+    #ui {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 10;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      font-size: 13px;
+    }
+    .btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: background 0.2s;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.2); }
+    input[type="file"] { display: none; }
+    #tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(15, 15, 15, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+      color: #fff;
+      opacity: 0;
+      transition: opacity 0.15s;
+      backdrop-filter: blur(6px);
+      z-index: 20;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <label class="btn">
+      Upload Photo
+      <input type="file" id="upload" accept="image/*" />
+    </label>
+    <button class="btn" id="replayBtn">Replay Zoom</button>
+  </div>
+
+  <div id="tooltip"></div>
+  <canvas id="canvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const tooltip = document.getElementById('tooltip');
+    const upload = document.getElementById('upload');
+    const replayBtn = document.getElementById('replayBtn');
+
+    // "I love you" in 50+ languages
+    const PHRASES = [
+      { lang: 'ENGLISH', text: 'I love you' },
+      { lang: 'HINDI', text: 'मैं तुमसे प्यार करता हूँ' },
+      { lang: 'FRENCH', text: "Je t'aime" },
+      { lang: 'SPANISH', text: 'Te amo' },
+      { lang: 'JAPANESE', text: '愛してる' },
+      { lang: 'KOREAN', text: '사랑해' },
+      { lang: 'BENGALI', text: 'আমি তোমাকে ভালোবাসি' },
+      { lang: 'GERMAN', text: 'Ich liebe dich' },
+      { lang: 'ITALIAN', text: 'Ti amo' },
+      { lang: 'PORTUGUESE', text: 'Eu te amo' },
+      { lang: 'RUSSIAN', text: 'Я тебя люблю' },
+      { lang: 'ARABIC', text: 'أحبك' },
+      { lang: 'CHINESE', text: '我爱你' },
+      { lang: 'TURKISH', text: 'Seni seviyorum' },
+      { lang: 'TELUGU', text: 'నేను నిన్ను ప్రేమిస్తున్నాను' },
+      { lang: 'TAMIL', text: 'நான் உன்னை காதலிக்கிறேன்' },
+      { lang: 'GUJARATI', text: 'હું તને પ્રેમ કરું છું' },
+      { lang: 'MARATHI', text: 'मी तुझ्यावर प्रेम करतो' },
+      { lang: 'KANNADA', text: 'ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ' },
+      { lang: 'MALAYALAM', text: 'ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു' },
+      { lang: 'PUNJABI', text: 'ਮੈਂ ਤੁਹਾਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ' },
+      { lang: 'URDU', text: 'میں تم سے پیار کرتا ہوں' },
+      { lang: 'DUTCH', text: 'Ik hou van jou' },
+      { lang: 'SWEDISH', text: 'Jag älskar dig' },
+      { lang: 'NORWEGIAN', text: 'Jeg elsker deg' },
+      { lang: 'DANISH', text: 'Jeg elsker dig' },
+      { lang: 'FINNISH', text: 'Minä rakastan sinua' },
+      { lang: 'POLISH', text: 'Kocham cię' },
+      { lang: 'GREEK', text: 'Σ’ αγαπώ' },
+      { lang: 'HUNGARIAN', text: 'Szeretlek' },
+      { lang: 'CZECH', text: 'Miluji tě' },
+      { lang: 'ROMANIAN', text: 'Te iubesc' },
+      { lang: 'UKRAINIAN', text: 'Я тебе кохаю' },
+      { lang: 'INDONESIAN', text: 'Aku cinta kamu' },
+      { lang: 'VIETNAMESE', text: 'Anh yêu em' },
+      { lang: 'THAI', text: 'ฉันรักคุณ' },
+      { lang: 'SWAHILI', text: 'Nakupenda' },
+      { lang: 'FILIPINO', text: 'Mahal kita' },
+      { lang: 'PERSIAN', text: 'دوستت دارم' },
+      { lang: 'HEBREW', text: 'אני אוהב אותך' },
+      { lang: 'IRISH', text: 'Is breá liom tú' },
+      { lang: 'ICELANDIC', text: 'Ég elska þig' },
+      { lang: 'CROATIAN', text: 'Volim te' },
+      { lang: 'SLOVAK', text: 'Ľúbim ťa' },
+      { lang: 'CATALAN', text: "T'estimo" },
+      { lang: 'MALAY', text: 'Saya cintakan awak' },
+      { lang: 'HAWAIIAN', text: 'Aloha au iā ʻoe' },
+      { lang: 'LATIN', text: 'Te amo' },
+      { lang: 'BULGARIAN', text: 'Обичам те' },
+      { lang: 'SERBIAN', text: 'Волим те' }
+    ];
+
+    let width, height;
+    let imgData = null;
+    let words = [];
+    let mouse = { x: -9999, y: -9999, active: false };
+    let zoom = 10;       // Starts zoomed in on "I love you"
+    let targetZoom = 1;  // Smoothly zooms out to full portrait
+    const SPOT_RADIUS = 130;
+
+    function resize() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+      if (currentImage) processImage(currentImage);
+      else generateDefaultPortrait();
+    }
+
+    let currentImage = null;
+
+    // Fallback glowing heart/silhouette if no photo is uploaded yet
+    function generateDefaultPortrait() {
+      const off = document.createElement('canvas');
+      off.width = width;
+      off.height = height;
+      const octx = off.getContext('2d');
+
+      octx.fillStyle = '#000';
+      octx.fillRect(0, 0, width, height);
+
+      const cx = width / 2;
+      const cy = height / 2;
+      const r = Math.min(width, height) * 0.35;
+
+      const grad = octx.createRadialGradient(cx, cy - r * 0.1, r * 0.05, cx, cy, r);
+      grad.addColorStop(0, '#ff9a9e');
+      grad.addColorStop(0.5, '#fad0c4');
+      grad.addColorStop(1, '#000000');
+      octx.fillStyle = grad;
+      octx.beginPath();
+      octx.arc(cx, cy, r, 0, Math.PI * 2);
+      octx.fill();
+
+      imgData = octx.getImageData(0, 0, width, height).data;
+      buildWordGrid();
+    }
+
+    function processImage(img) {
+      const off = document.createElement('canvas');
+      off.width = width;
+      off.height = height;
+      const octx = off.getContext('2d');
+
+      // Fit image centered (contain)
+      const scale = Math.min(width / img.width, height / img.height);
+      const drawW = img.width * scale;
+      const drawH = img.height * scale;
+      const dx = (width - drawW) / 2;
+      const dy = (height - drawH) / 2;
+
+      octx.fillStyle = '#000';
+      octx.fillRect(0, 0, width, height);
+      octx.drawImage(img, dx, dy, drawW, drawH);
+
+      imgData = octx.getImageData(0, 0, width, height).data;
+      buildWordGrid();
+    }
+
+    function buildWordGrid() {
+      words = [];
+      const fontSize = 11;
+      const lineHeight = 13;
+      ctx.font = `600 ${fontSize}px system-ui, sans-serif`;
+
+      let idx = 0;
+      for (let y = lineHeight; y < height; y += lineHeight) {
+        let x = 0;
+        while (x < width) {
+          // Put English "I love you" right at the center for the zoom intro
+          const isCenter =
+            Math.abs(y - height / 2) < lineHeight &&
+            Math.abs(x - width / 2) < 60;
+          const item = isCenter ? PHRASES[0] : PHRASES[idx % PHRASES.length];
+          idx++;
+
+          const textW = ctx.measureText(item.text + ' ').width;
+          const sampleX = Math.min(width - 1, Math.floor(x + textW / 2));
+          const sampleY = Math.min(height - 1, Math.floor(y - fontSize / 2));
+          const p = (sampleY * width + sampleX) * 4;
+
+          const r = imgData[p];
+          const g = imgData[p + 1];
+          const b = imgData[p + 2];
+          const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+          words.push({
+            text: item.text,
+            lang: item.lang,
+            x,
+            y,
+            w: textW,
+            r, g, b, lum,
+            phase: Math.random() * Math.PI * 2
+          });
+          x += textW;
+        }
+      }
+    }
+
+    function animate(time) {
+      ctx.fillStyle = '#050505';
+      ctx.fillRect(0, 0, width, height);
+
+      // Smooth zoom-out easing
+      zoom += (targetZoom - zoom) * 0.035;
+
+      ctx.save();
+      ctx.translate(width / 2, height / 2);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-width / 2, -height / 2);
+
+      const fontSize = 11;
+      ctx.font = `600 ${fontSize}px system-ui, sans-serif`;
+
+      let hoveredWord = null;
+
+      for (let i = 0; i < words.length; i++) {
+        const w = words[i];
+        if (w.lum < 0.04 && zoom < 1.5) continue; // Skip pure black background
+
+        const cx = w.x + w.w / 2;
+        const cy = w.y - fontSize / 2;
+        const dx = cx - mouse.x;
+        const dy = cy - mouse.y;
+        const dist = Math.hypot(dx, dy);
+
+        let floatY = 0;
+        let color;
+
+        if (mouse.active && dist < SPOT_RADIUS && zoom < 1.5) {
+          const factor = 1 - dist / SPOT_RADIUS;
+          floatY = Math.sin(time * 0.005 + w.phase) * 3 * factor;
+
+          // Reveal original photo color + glow
+          const boost = 1 + factor * 0.6;
+          const r = Math.min(255, Math.floor(w.r * boost));
+          const g = Math.min(255, Math.floor(w.g * boost));
+          const b = Math.min(255, Math.floor(w.b * boost));
+          color = `rgba(${r}, ${g}, ${b}, ${Math.min(1, w.lum + 0.35)})`;
+
+          if (dist < 28) hoveredWord = w;
+        } else {
+          // Black & white portrait mode
+          const gray = Math.floor(w.lum * 255);
+          color = `rgba(${gray}, ${gray}, ${gray}, ${Math.max(0.08, w.lum)})`;
+        }
+
+        ctx.fillStyle = color;
+        ctx.fillText(w.text, w.x, w.y + floatY);
+      }
+
+      // Soft radial spotlight glow
+      if (mouse.active && zoom < 1.5) {
+        const glow = ctx.createRadialGradient(
+          mouse.x, mouse.y, 0,
+          mouse.x, mouse.y, SPOT_RADIUS
+        );
+        glow.addColorStop(0, 'rgba(255, 220, 200, 0.14)');
+        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(mouse.x, mouse.y, SPOT_RADIUS, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+
+      // Update language tooltip
+      if (hoveredWord && mouse.active) {
+        tooltip.textContent = `${hoveredWord.lang} · ${hoveredWord.text}`;
+        tooltip.style.left = `${mouse.x + 16}px`;
+        tooltip.style.top = `${mouse.y - 16}px`;
+        tooltip.style.opacity = 1;
+      } else {
+        tooltip.style.opacity = 0;
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    // Events
+    window.addEventListener('resize', resize);
+    window.addEventListener('mousemove', (e) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+      mouse.active = true;
+    });
+    window.addEventListener('mouseleave', () => { mouse.active = false; });
+
+    upload.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        currentImage = img;
+        processImage(img);
+        zoom = 10; // Replay zoom-out reveal on new photo
+      };
+      img.src = URL.createObjectURL(file);
+    });
+
+    replayBtn.addEventListener('click', () => { zoom = 10; });
+
+    resize();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
